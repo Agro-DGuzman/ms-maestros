@@ -6,6 +6,7 @@ namespace BackOffice\Presentation\Http;
 
 use BackOffice\Application\Catalogo\ActualizarDescripcion\ActualizarDescripcion;
 use BackOffice\Application\Catalogo\ActualizarEnlaces\ActualizarEnlaces;
+use BackOffice\Application\Catalogo\CambiarOculto\CambiarOculto;
 use BackOffice\Domain\Catalogo\RegistroDeCambiosDelCatalogo;
 use BackOffice\Domain\Operadores\Operador;
 use Closure;
@@ -119,6 +120,46 @@ final readonly class ProductosController
             $cantidad === 0 => 'No había cambios.',
             $cantidad === 1 => 'Se guardó 1 cambio.',
             default => "Se guardaron {$cantidad} cambios.",
+        });
+    }
+
+    public function ocultar(Request $pedido, int $id): RedirectResponse
+    {
+        return $this->cambiarOculto($pedido, $id, true);
+    }
+
+    public function volverAMostrar(Request $pedido, int $id): RedirectResponse
+    {
+        return $this->cambiarOculto($pedido, $id, false);
+    }
+
+    /**
+     * Una acción aparte del formulario de descripción y enlaces (OP10): guardar
+     * un enlace nunca oculta ni muestra un producto sin querer.
+     */
+    private function cambiarOculto(Request $pedido, int $id, bool $oculto): RedirectResponse
+    {
+        $producto = $this->productoOAbortar($id);
+
+        $resultado = $this->mediator->send(new CambiarOculto(
+            idProducto: $producto->id,
+            oculto: $oculto,
+            operador: $this->operador(),
+            direccionIp: (string) $pedido->ip(),
+        ));
+
+        $destino = redirect()->route('admin.producto', $producto->id);
+
+        if ($resultado->isFailure()) {
+            return $destino->with('error', $resultado->error->description);
+        }
+
+        assert($resultado instanceof ResultWithValue);
+
+        return $destino->with('aviso', match (true) {
+            $resultado->value() === 0 => 'No había cambios.',
+            $oculto => 'Se ocultó en la App.',
+            default => 'Se volvió a mostrar en la App.',
         });
     }
 

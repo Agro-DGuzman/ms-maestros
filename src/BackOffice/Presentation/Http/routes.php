@@ -9,7 +9,7 @@ use BackOffice\Presentation\Http\SesionController;
 use Illuminate\Support\Facades\Route;
 
 /*
- * Nueve rutas, ninguna bajo /v1/. `backoffice.ip` envuelve tambien a entrar,
+ * Once rutas, ninguna bajo /v1/. `backoffice.ip` envuelve tambien a entrar,
  * al formulario y al callback: la restriccion por IP es anterior al login, no
  * posterior.
  */
@@ -36,6 +36,8 @@ Route::prefix('admin')->name('admin.')->middleware(['web', 'backoffice.ip'])->gr
             Route::get('/productos', [ProductosController::class, 'index'])->name('productos');
             Route::get('/productos/{id}', [ProductosController::class, 'mostrar'])->whereNumber('id')->name('producto');
             Route::post('/productos/{id}', [ProductosController::class, 'guardar'])->whereNumber('id')->name('producto.guardar');
+            Route::post('/productos/{id}/ocultar', [ProductosController::class, 'ocultar'])->whereNumber('id')->name('producto.ocultar');
+            Route::post('/productos/{id}/mostrar', [ProductosController::class, 'volverAMostrar'])->whereNumber('id')->name('producto.mostrar');
         });
     });
 });

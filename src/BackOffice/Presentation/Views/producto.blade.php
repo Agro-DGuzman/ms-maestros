@@ -19,6 +19,19 @@
         @endif
     </p>
 
+    {{-- Un formulario aparte del de descripción y enlaces (OP10): guardar un
+         enlace nunca oculta ni muestra el producto sin querer. --}}
+    <form method="POST" style="margin:8px 0 16px;"
+          action="{{ route($producto->estaOculto() ? 'admin.producto.mostrar' : 'admin.producto.ocultar', $producto->id) }}">
+        @csrf
+        @if ($producto->estaOculto())
+            <span class="tenue" style="font-size:14px;">Oculto desde {{ $producto->ocultoEl?->format('d/m/Y H:i') }} UTC</span>
+            <button type="submit">Volver a mostrar</button>
+        @else
+            <button type="submit">Ocultar en la App</button>
+        @endif
+    </form>
+
     {{-- Sigue a lo que se teclea, para ver si una URL carga antes de guardarla:
          guardar ya es publicarla. Si no carga acá, tampoco va a cargar en la App.
          Sin Referer, como la pide la App: un sitio que filtra por origen no
@@ -126,9 +139,11 @@
         @forelse ($historial as $cambio)
             <tr>
                 <td>{{ $cambio->ocurrioEl->format('d/m/Y H:i') }} UTC</td>
-                <td>{{ $cambio->campo === 'descripcion'
-                        ? 'Descripción'
-                        : (\Maestros\Application\Productos\CampoDeEnlace::tryFrom($cambio->campo)?->etiqueta() ?? $cambio->campo) }}</td>
+                <td>{{ match ($cambio->campo) {
+                        'descripcion' => 'Descripción',
+                        'oculto' => 'Oculto en la App',
+                        default => \Maestros\Application\Productos\CampoDeEnlace::tryFrom($cambio->campo)?->etiqueta() ?? $cambio->campo,
+                    } }}</td>
                 <td style="word-break:break-all;">{{ $cambio->anterior ?? '—' }}</td>
                 <td style="word-break:break-all;">{{ $cambio->nuevo ?? '(quitado)' }}</td>
                 <td>{{ $cambio->operador }}</td>

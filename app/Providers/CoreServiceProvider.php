@@ -17,6 +17,8 @@ use BackOffice\Application\Catalogo\ActualizarDescripcion\ActualizarDescripcion;
 use BackOffice\Application\Catalogo\ActualizarDescripcion\ActualizarDescripcionHandler;
 use BackOffice\Application\Catalogo\ActualizarEnlaces\ActualizarEnlaces;
 use BackOffice\Application\Catalogo\ActualizarEnlaces\ActualizarEnlacesHandler;
+use BackOffice\Application\Catalogo\CambiarOculto\CambiarOculto;
+use BackOffice\Application\Catalogo\CambiarOculto\CambiarOcultoHandler;
 use Core\Contracts\Mediator;
 use Core\Contracts\Transactor;
 use Core\Mediator\Behaviors\AlcanceBehavior;
@@ -77,6 +79,7 @@ final class CoreServiceProvider extends ServiceProvider
         EvaluarNumero::class => EvaluarNumeroHandler::class,
         ActualizarDescripcion::class => ActualizarDescripcionHandler::class,
         ActualizarEnlaces::class => ActualizarEnlacesHandler::class,
+        CambiarOculto::class => CambiarOcultoHandler::class,
         CambiarDescripcionDeProducto::class => CambiarDescripcionDeProductoHandler::class,
         CambiarEnlacesDeProducto::class => CambiarEnlacesDeProductoHandler::class,
         OcultarProducto::class => OcultarProductoHandler::class,

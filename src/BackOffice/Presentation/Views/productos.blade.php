@@ -9,6 +9,7 @@
             <option value="todos" @selected($filtro->value === 'todos')>Todos</option>
             <option value="sin-imagen" @selected($filtro->value === 'sin-imagen')>Sin imagen</option>
             <option value="sin-documentos" @selected($filtro->value === 'sin-documentos')>Sin documentos</option>
+            <option value="ocultos" @selected($filtro->value === 'ocultos')>Ocultos</option>
         </select>
         <button type="submit">Buscar</button>
     </form>
@@ -32,7 +33,7 @@
                     @if ($producto->visibleEnApp())
                         Sí
                     @else
-                        <span class="rojo" title="{{ $producto->porQueNoSeVe() }}">No</span>
+                        <span class="rojo" title="{{ $producto->porQueNoSeVe() }}">No{{ $producto->estaOculto() ? ' · Oculto' : '' }}</span>
                     @endif
                 </td>
                 <td>{{ $producto->enlaces->imagen === null ? '—' : 'Sí' }}</td>
