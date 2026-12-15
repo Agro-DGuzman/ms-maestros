@@ -21,3 +21,19 @@ it('dice por que no se ve, en orden', function (bool $activo, bool $baja, bool $
     'sin categoria' => [true, false, true, 'A-1', null, 'No tiene categoría.'],
     'visible' => [true, false, true, 'A-1', 'Herbicidas', null],
 ]);
+
+/**
+ * Oculto es la decisión del área y va primero; el motivo de SAP se suma, no se
+ * reemplaza: si SAP lo reactiva, el área tiene que saber que sigue oculto (OP11).
+ */
+it('oculto va primero y se suma al motivo de SAP', function (bool $activo, bool $deSap, ?string $motivo) {
+    $p = new ProductoAdministrable(1, 'A-1', 'X', 'Herbicidas', $activo, false, $deSap, null,
+        new EnlacesDeProducto(null, null, null, null), new DateTimeImmutable('2026-12-15T12:00:00Z'));
+
+    expect($p->estaOculto())->toBeTrue()
+        ->and($p->visibleEnApp())->toBeFalse()
+        ->and($p->porQueNoSeVe())->toBe($motivo);
+})->with([
+    'solo oculto' => [true, true, 'Está oculto.'],
+    'oculto e inactivo en SAP' => [false, true, 'Está oculto. Está inactivo en SAP.'],
+]);

@@ -78,3 +78,23 @@ it('buscar trae los enlaces del producto', function () {
         ->and($gliforte?->enlaces->imagen)->toBe('https://cdn.agropartners.com.bo/productos/A-0142.webp')
         ->and($gliforte?->enlaces->documentosCargados())->toBe(2);
 });
+
+// La escritura es condicional: «cambió» lo dice la base, así dos operadores a
+// la vez no asientan dos veces lo mismo.
+it('ocultar y mostrar dicen si cambiaron algo', function () {
+    $id = CatalogoDeEjemplo::idDe('Gliforte 68 SG');
+    $momento = new DateTimeImmutable('2026-12-15T15:30:00Z');
+
+    expect($this->catalogo->ocultar($id, $momento))->toBeTrue()
+        ->and($this->catalogo->ocultar($id, $momento))->toBeFalse()
+        ->and($this->catalogo->buscar($id)?->ocultoEl?->format('Y-m-d H:i'))->toBe('2026-12-15 15:30')
+        ->and($this->catalogo->mostrar($id))->toBeTrue()
+        ->and($this->catalogo->mostrar($id))->toBeFalse()
+        ->and($this->catalogo->buscar($id)?->estaOculto())->toBeFalse();
+});
+
+it('el filtro de ocultos lista solo los ocultos', function () {
+    $this->catalogo->ocultar(CatalogoDeEjemplo::idDe('Gliforte 68 SG'), new DateTimeImmutable('2026-12-15T15:30:00Z'));
+
+    expect(nombresDe($this->catalogo->listar(null, FiltroDeEnlaces::Ocultos)))->toBe(['Gliforte 68 SG']);
+});

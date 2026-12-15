@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Maestros\Application\Productos;
 
+use DateTimeImmutable;
+
 /**
  * Un producto tal como lo ve quien administra el catálogo: también los que la
  * App todavía no muestra, y por qué no los muestra.
@@ -23,11 +25,20 @@ final readonly class ProductoAdministrable
         /** La carga el back-office; SAP no la manda (P5). */
         public ?string $descripcion,
         public EnlacesDeProducto $enlaces,
+        /** Desde cuándo el área lo ocultó de la App; null si no está oculto. Al final, para no mover a los demás. */
+        public ?DateTimeImmutable $ocultoEl = null,
     ) {}
 
+    public function estaOculto(): bool
+    {
+        return $this->ocultoEl !== null;
+    }
+
     /**
-     * La misma regla que `EloquentCatalogoDeProductos::visibles()`, dicha en
-     * palabras: el primer motivo que la deja afuera.
+     * La misma regla que `VisibilidadDeProductos`, dicha en palabras: la
+     * decisión del área si lo ocultó, y además el primer motivo de SAP que lo
+     * deja afuera. Los dos juntos y no uno en lugar del otro: si SAP lo
+     * reactiva, el área tiene que saber que sigue oculto por ella (OP11).
      *
      * Solo nombra a SAP cuando el producto llegó de SAP: la baja también la
      * puede poner el comando de la transición, y un producto de la web que
@@ -35,13 +46,17 @@ final readonly class ProductoAdministrable
      */
     public function porQueNoSeVe(): ?string
     {
-        return match (true) {
+        $deSap = match (true) {
             $this->dadoDeBaja => 'Está dado de baja.',
             ! $this->activo => $this->llegoDeSap ? 'Está inactivo en SAP.' : 'Está inactivo.',
             $this->itemCode === null => 'No tiene código de artículo.',
             $this->categoria === null => 'No tiene categoría.',
             default => null,
         };
+
+        $motivos = array_filter([$this->estaOculto() ? 'Está oculto.' : null, $deSap]);
+
+        return $motivos === [] ? null : implode(' ', $motivos);
     }
 
     public function visibleEnApp(): bool

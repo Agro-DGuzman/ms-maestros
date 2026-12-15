@@ -10,4 +10,6 @@ enum FiltroDeEnlaces: string
     case SinImagen = 'sin-imagen';
     /** Los que no tienen ninguno de los tres documentos. */
     case SinDocumentos = 'sin-documentos';
+    /** No es un filtro de enlaces, pero es el filtro de la misma lista: no vale un enum aparte. */
+    case Ocultos = 'ocultos';
 }

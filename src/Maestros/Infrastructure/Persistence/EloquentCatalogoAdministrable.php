@@ -47,6 +47,7 @@ final class EloquentCatalogoAdministrable implements CatalogoAdministrable
                 $this->sinValor($q, 'p.hoja_seguridad_url');
                 $this->sinValor($q, 'p.registro_sanitario_url');
             }),
+            FiltroDeEnlaces::Ocultos => $consulta->whereNotNull('p.oculto_el'),
             FiltroDeEnlaces::Todos => null,
         };
 
@@ -82,6 +83,24 @@ final class EloquentCatalogoAdministrable implements CatalogoAdministrable
         ]);
     }
 
+    public function ocultar(int $id, DateTimeImmutable $momento): bool
+    {
+        // El whereNull es la condición: si ya estaba oculto, no toca nada y
+        // la base dice que no cambió.
+        return DB::table($this->tabla('producto'))
+            ->where('id_producto', $id)
+            ->whereNull('oculto_el')
+            ->update(['oculto_el' => self::enUtc($momento), 'actualizado_en' => now()]) === 1;
+    }
+
+    public function mostrar(int $id): bool
+    {
+        return DB::table($this->tabla('producto'))
+            ->where('id_producto', $id)
+            ->whereNotNull('oculto_el')
+            ->update(['oculto_el' => null, 'actualizado_en' => now()]) === 1;
+    }
+
     public function darDeBaja(int $id, DateTimeImmutable $momento): void
     {
         DB::table($this->tabla('producto'))->where('id_producto', $id)->update([
@@ -98,7 +117,7 @@ final class EloquentCatalogoAdministrable implements CatalogoAdministrable
             ->leftJoin($this->tabla('categoria').' as c', 'c.codigo', '=', 'p.codigo_categoria')
             ->select([
                 'p.id_producto', 'p.codigo_articulo', 'p.nombre', 'p.activo',
-                'p.dado_de_baja_el', 'p.origen_esquema', 'p.descripcion',
+                'p.dado_de_baja_el', 'p.oculto_el', 'p.origen_esquema', 'p.descripcion',
                 'p.imagen_url', 'p.ficha_tecnica_url', 'p.hoja_seguridad_url', 'p.registro_sanitario_url',
                 'c.nombre as categoria_nombre',
             ]);
@@ -128,7 +147,16 @@ final class EloquentCatalogoAdministrable implements CatalogoAdministrable
                 $this->textoOpcional($fila, 'hoja_seguridad_url'),
                 $this->textoOpcional($fila, 'registro_sanitario_url'),
             ),
+            ocultoEl: $this->fechaOpcional($fila, 'oculto_el'),
         );
+    }
+
+    /** @param array<string, mixed> $fila */
+    private function fechaOpcional(array $fila, string $clave): ?DateTimeImmutable
+    {
+        $valor = $fila[$clave] ?? null;
+
+        return is_string($valor) && $valor !== '' ? new DateTimeImmutable($valor) : null;
     }
 
     /** @param array<string, mixed> $fila */
