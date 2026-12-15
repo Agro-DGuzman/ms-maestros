@@ -15,7 +15,7 @@ trigger:
 
 variables:
   conexionAzure: 'sc-agropartners-azure'
-  conexionDelRegistro: 'sc-agropartners-acr'
+  conexionDelRegistro: 'sc-agropartners-acr-wif'
   servidorDelRegistro: 'acragropartnerseus2.azurecr.io'
   grupoDeRecursos: 'rg-agropartners-int-eus2'
   appDeContenedor: 'ms-maestros'
