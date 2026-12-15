@@ -121,8 +121,9 @@ la línea siguiente ya dice, sobra.
   cargan los datos; la migración lo ejecuta, y en SQLite arma una copia con
   Blueprint **sin los CHECK**: si se cambia uno, se cambia el otro. Para la App
   un producto existe solo si está activo, sin baja, tiene `codigo_articulo` (el
-  `itemCode` del contrato) y tiene categoría; lo demás puede cargarse de a poco
-  sin aparecer. Cada documento es una columna de URL, porque el contrato
+  `itemCode` del contrato), tiene categoría y no está oculto; lo demás puede
+  cargarse de a poco sin aparecer. La regla vive en una sola clase,
+  `VisibilidadDeProductos`, que también decide el anuncio de producto nuevo. Cada documento es una columna de URL, porque el contrato
   admite tres tipos fijos. **Las categorías, en cambio, son datos**: el `enum`
   de `CodigoCategoria` del contrato son ejemplos y el catálogo real tiene más
   (fungicidas, biológicos, coadyuvantes), así que ni la tabla ni el código las
@@ -143,6 +144,16 @@ la línea siguiente ya dice, sobra.
   valor anterior leído de la base y no del formulario. La regla de una URL
   válida vive en `Maestros\Domain\Productos\Enlace` —https, ruta codificada,
   extensión según sea imagen o documento— y el formulario la reusa.
+  **Ocultar un producto también es del back-office**
+  (`docs/superpowers/specs/2026-12-15-ocultar-productos-design.md`): el área
+  decide que no se vea en la App aunque SAP lo tenga activo. Queda en
+  `oculto_el`, que la ingesta tampoco nombra, así que ni un reemplazo ni una
+  baja seguida de un alta lo vuelven a mostrar. Se oculta de a un producto,
+  desde su ficha, con un botón aparte del formulario de enlaces, y la App no lo
+  distingue de uno que no existe: el contrato no cambia. Ocultar no publica
+  nada, y el aviso que ya salió queda en la bandeja. **Volver a mostrar anuncia
+  el producto si nunca se anunció**, con la hora de ese momento, porque es la
+  primera vez que la App lo ve.
 - **Las propiedades del socio tampoco son réplica de SAP.** Las manda
   Appgronomy a ms-comercial, y llegan acá por el bus como
   `comercial.propiedad.actualizada` (ver «Los eventos de dominio»). La

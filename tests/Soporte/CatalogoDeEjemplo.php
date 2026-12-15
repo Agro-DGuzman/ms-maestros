@@ -10,7 +10,7 @@ use RuntimeException;
 
 /**
  * Un catálogo chico que cubre cada caso de visibilidad: tres productos que la
- * App tiene que ver y tres que no, cada uno oculto por una razón distinta.
+ * App tiene que ver y tres que no, cada uno afuera por una razón distinta.
  */
 final class CatalogoDeEjemplo
 {

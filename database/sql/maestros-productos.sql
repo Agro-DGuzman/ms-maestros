@@ -22,9 +22,9 @@
    - Con sqlcmd, correrlo con -I (QUOTED_IDENTIFIER ON), igual que cualquier
      script que inserte acá: los índices filtrados lo exigen, y sin él todo
      INSERT falla. SSMS, Azure Data Studio y la app ya lo traen prendido.
-   - La API muestra solo productos activos, con código de artículo y con
-     categoría. El resto puede cargarse y conciliarse de a poco sin
-     aparecer en la App.
+   - La API muestra solo los productos visibles; la regla vive en
+     VisibilidadDeProductos, que es la única definición. El resto puede
+     cargarse y conciliarse de a poco sin aparecer en la App.
    ===================================================================== */
 
 IF SCHEMA_ID('maestros') IS NULL EXEC('CREATE SCHEMA maestros');
@@ -75,7 +75,8 @@ CREATE TABLE maestros.producto (
     hoja_seguridad_url      NVARCHAR(1000) NULL,
     registro_sanitario_url  NVARCHAR(1000) NULL,
 
-    -- Dar de baja es poner 0: la App deja de verlo sin perder el dato.
+    -- Lo manda SAP. Una de las condiciones de VisibilidadDeProductos: en 0 la
+    -- App deja de verlo sin perder el dato.
     activo                  BIT            NOT NULL CONSTRAINT DF_producto_activo DEFAULT (1),
 
     wp_id                   INT            NULL,     -- ID en WordPress (ief_posts), para conciliar
