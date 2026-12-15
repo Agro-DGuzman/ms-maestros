@@ -210,3 +210,25 @@ it('las categorias responden 304 si la App ya las tiene', function () {
 it('todo el catalogo pide token', function (string $ruta) {
     $this->getJson($ruta)->assertStatus(401)->assertJsonPath('error.code', ['TOKEN_INVALIDO']);
 })->with(['/v1/productos', '/v1/productos/A-0142', '/v1/productos/A-0142/documentos', '/v1/categorias']);
+
+// Oculto es un motivo más para no ser visible (OP2, OP3): la App no lo
+// distingue de un producto que no existe.
+it('un producto oculto no aparece en el listado ni en la busqueda', function () {
+    CatalogoDeEjemplo::ocultar('Gliforte 68 SG');
+
+    expect(codigosListados('/v1/productos'))->toBe(['A-0219', 'S-0101'])
+        ->and(codigosListados('/v1/productos?buscar=gliforte'))->toBe([]);
+});
+
+it('el detalle y los documentos de un producto oculto responden 404', function (string $url) {
+    CatalogoDeEjemplo::ocultar('Gliforte 68 SG');
+
+    $this->getJson($url, CON_SESION)->assertStatus(404)->assertJsonPath('error.code', ['RECURSO_NO_ENCONTRADO']);
+})->with(['/v1/productos/A-0142', '/v1/productos/A-0142/documentos']);
+
+it('una categoria con todos sus visibles ocultos sale de categorias', function () {
+    CatalogoDeEjemplo::ocultar('Sorgo Jisunú 101');
+
+    expect(array_column($this->getJson('/v1/categorias', CON_SESION)->json('data.items'), 'codigo'))->toBe(['herbicidas'])
+        ->and(codigosListados('/v1/productos?categoria=semillas'))->toBe([]);
+});

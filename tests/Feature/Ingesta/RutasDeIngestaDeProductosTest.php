@@ -255,3 +255,27 @@ it('un producto que ya estaba en el catalogo antes no se anuncia al reemplazarse
 
     expect(productosAnunciados())->toBe([]);
 });
+
+// Ocultar es del back-office (OP1): ni un reemplazo, ni una baja seguida de un
+// alta, tocan la marca.
+it('ningun envio de SAP muestra un producto oculto', function () {
+    CatalogoDeEjemplo::ocultar('Gliforte 68 SG');
+
+    reemplazarProductoPorIngesta('A-0142', ['itemCode' => 'A-0142', 'vigenteDesde' => '2026-10-17T12:00:00Z'])->assertStatus(200);
+    darDeBajaProductoPorIngesta('A-0142')->assertStatus(204);
+    crearProductoPorIngesta(['itemCode' => 'A-0142', 'vigenteDesde' => now()->addMinute()->toIso8601ZuluString()])->assertStatus(201);
+
+    expect(columnasDelProducto('A-0142')['oculto_el'])->not->toBeNull()
+        ->and(columnasDelProducto('A-0142')['dado_de_baja_el'])->toBeNull();
+});
+
+it('la ingesta no anuncia un producto oculto aunque SAP lo active', function () {
+    crearProductoPorIngesta(['itemCode' => 'N-0001', 'nombre' => 'NUEVO 1 L', 'activo' => false])->assertStatus(201);
+    CatalogoDeEjemplo::ocultar('NUEVO 1 L');
+
+    reemplazarProductoPorIngesta('N-0001', ['itemCode' => 'N-0001', 'nombre' => 'NUEVO 1 L', 'activo' => true, 'vigenteDesde' => '2026-10-17T12:00:00Z'])
+        ->assertStatus(200);
+
+    expect(productosAnunciados())->toBe([])
+        ->and(columnasDelProducto('N-0001')['anunciado_el'])->toBeNull();
+});

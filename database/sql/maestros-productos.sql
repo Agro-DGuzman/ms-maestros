@@ -148,3 +148,12 @@ GO
 IF COL_LENGTH('maestros.producto', 'anunciado_el') IS NULL
 ALTER TABLE maestros.producto ADD anunciado_el DATETIMEOFFSET NULL;
 GO
+
+/* ---------- Lo que el área oculta de la App ----------------------------- */
+-- Cuándo el back-office decidió no mostrar el producto en la App, aunque SAP
+-- lo tenga activo; nula es que no está oculto. La ingesta nunca la nombra, así
+-- que ningún envío de SAP la limpia: ni un reemplazo, ni una baja seguida de
+-- un alta (OP1 de docs/superpowers/specs/2026-12-15-ocultar-productos-design.md).
+IF COL_LENGTH('maestros.producto', 'oculto_el') IS NULL
+ALTER TABLE maestros.producto ADD oculto_el DATETIMEOFFSET NULL;
+GO

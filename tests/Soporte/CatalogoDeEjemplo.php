@@ -86,6 +86,16 @@ final class CatalogoDeEjemplo
         return (int) $id;
     }
 
+    /** Lo que hace el back-office al ocultar, sin pasar por él: para probar la regla sola. */
+    public static function ocultar(string $nombre): void
+    {
+        $tocados = DB::table(self::tabla('producto'))->where('nombre', $nombre)->update(['oculto_el' => '2026-12-15 12:00:00']);
+
+        if ($tocados === 0) {
+            throw new RuntimeException("No hay un producto «{$nombre}» en el catálogo de ejemplo");
+        }
+    }
+
     public static function tabla(string $nombre): string
     {
         return DB::getDriverName() === 'sqlsrv' ? "maestros.{$nombre}" : "maestros_{$nombre}";

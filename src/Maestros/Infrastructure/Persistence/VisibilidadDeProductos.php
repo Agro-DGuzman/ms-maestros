@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * La única definición de «lo que la App puede ver»: activo, **sin baja**, con
- * código de artículo y con una categoría que existe. El join interno con la
+ * código de artículo, con una categoría que existe y **no oculto** por el
+ * back-office. El join interno con la
  * categoría deja afuera tanto al producto sin categoría como a uno que apunte
  * a una que no existe. La usan el catálogo y el anuncio de productos nuevos
  * (NP11), y `ProductoAdministrable::porQueNoSeVe()` la dice en palabras: las
@@ -23,6 +24,7 @@ final class VisibilidadDeProductos
             ->join(self::tabla('categoria').' as c', 'c.codigo', '=', 'p.codigo_categoria')
             ->where('p.activo', true)
             ->whereNull('p.dado_de_baja_el')
+            ->whereNull('p.oculto_el')
             ->whereNotNull('p.codigo_articulo')
             ->select([
                 'p.id_producto', 'p.codigo_articulo', 'p.nombre', 'p.presentacion', 'p.imagen_url',
