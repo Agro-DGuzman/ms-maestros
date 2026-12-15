@@ -63,6 +63,10 @@ use Maestros\Application\Productos\CambiarDescripcion\CambiarDescripcionDeProduc
 use Maestros\Application\Productos\CambiarDescripcion\CambiarDescripcionDeProductoHandler;
 use Maestros\Application\Productos\CambiarEnlaces\CambiarEnlacesDeProducto;
 use Maestros\Application\Productos\CambiarEnlaces\CambiarEnlacesDeProductoHandler;
+use Maestros\Application\Productos\MostrarProducto\MostrarProducto;
+use Maestros\Application\Productos\MostrarProducto\MostrarProductoHandler;
+use Maestros\Application\Productos\OcultarProducto\OcultarProducto;
+use Maestros\Application\Productos\OcultarProducto\OcultarProductoHandler;
 use Maestros\Application\Propiedades\ListarPropiedades\ListarPropiedades;
 use Maestros\Application\Propiedades\ListarPropiedades\ListarPropiedadesHandler;
 
@@ -75,6 +79,8 @@ final class CoreServiceProvider extends ServiceProvider
         ActualizarEnlaces::class => ActualizarEnlacesHandler::class,
         CambiarDescripcionDeProducto::class => CambiarDescripcionDeProductoHandler::class,
         CambiarEnlacesDeProducto::class => CambiarEnlacesDeProductoHandler::class,
+        OcultarProducto::class => OcultarProductoHandler::class,
+        MostrarProducto::class => MostrarProductoHandler::class,
         ConcederAcceso::class => ConcederAccesoHandler::class,
         HistorialDePersona::class => HistorialDePersonaHandler::class,
         ListarAccesos::class => ListarAccesosHandler::class,
