@@ -2,6 +2,9 @@
   "realm": "agropartners",
   "enabled": true,
   "sslRequired": "none",
+  "ssoSessionIdleTimeout": 604800,
+  "ssoSessionMaxLifespan": 2592000,
+  "revokeRefreshToken": false,
   "components": {
     "org.keycloak.userprofile.UserProfileProvider": [
       {

@@ -363,6 +363,20 @@ la línea siguiente ya dice, sobra.
   eso no trae `aud`; por ahí se escondió el agujero durante toda la fase 1.
   **Cualquier prueba sobre tokens tiene que usar una persona creada por el
   Admin API**, no la del realm, porque son formas de token distintas.
+- **La sesión dura 7 días sin uso y 30 como máximo, y eso lo decide Keycloak**
+  (`docs/superpowers/specs/2026-12-17-plazos-de-sesion-y-reuso-design.md`).
+  El refresh token de la App es el de Keycloak, así que los plazos son
+  `ssoSessionIdleTimeout` y `ssoSessionMaxLifespan` del realm, y el máximo es
+  igual a `SESION_DIAS`: si cambia uno, cambia el otro (`RealmDeKeycloakTest`).
+  **El JSON del realm no cambia un realm que ya existe** (`--import-realm`
+  saltea uno que está): en Azure se cambian con `kcadm.sh` desde la consola del
+  Container App de Keycloak.
+  **Un refresh token usado que vuelve más de 2 minutos después cierra la
+  sesión** y la revoca en Keycloak; dentro de esos 2 minutos es un reintento y
+  renueva. Cada token de la sesión queda en `identidad.tokens_de_renovacion`,
+  solo el hash. `revokeRefreshToken` tiene que quedar **apagado**: el reintento
+  le presenta a Keycloak un token ya usado, y prendido, la persona vuelve a
+  pedir el código.
 - **«Quién emite» y «dónde está» son dos valores distintos.** `KEYCLOAK_ISSUER`
   es la identidad que viaja como `iss` dentro de cada token; `KEYCLOAK_BASE_URL`
   es la dirección de red por la que se llama a Keycloak. En local coinciden y el
@@ -818,6 +832,10 @@ curl -s localhost:8082/realms/master/.well-known/openid-configuration
 - **Borrar `vista_en_importacion_el` y `habilitada_el`** en una entrega
   posterior: quedaron en desuso, pero el código que corre en Azure todavía
   puede leerlas al momento de la migración. `propiedad.activa` ya se borró.
+- **Borrar `sesiones.refresh_token_hash`** en una entrega posterior: la
+  renovación la sigue escribiendo y leyendo solo para que las sesiones abiertas
+  antes del cambio, y una vuelta atrás a la revisión anterior, no saquen a
+  nadie.
 - **La semilla en Azure**: 8 socios de prueba y tres personas con acceso y eco
   del código: `70741828`, `71112233` y `72112233`. No choca con la réplica,
   porque en SAP los `cardCode` y los grupos son números (`10001`, `1003`) y los

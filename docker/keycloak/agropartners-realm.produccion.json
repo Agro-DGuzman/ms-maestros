@@ -51,5 +51,8 @@
             }
         }
     ],
-    "accessTokenLifespan": 300
+    "accessTokenLifespan": 300,
+    "ssoSessionIdleTimeout": 604800,
+    "ssoSessionMaxLifespan": 2592000,
+    "revokeRefreshToken": false
 }
