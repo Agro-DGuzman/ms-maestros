@@ -12,6 +12,7 @@ use Identidad\Application\Contracts\EmisorDeToken;
 use Identidad\Application\Contracts\RelojDelSistema;
 use Identidad\Domain\Sesiones\SesionDeAplicacion;
 use Identidad\Domain\Sesiones\SesionRepository;
+use Identidad\Domain\Sesiones\TokenDeRenovacion;
 
 final readonly class CerrarSesionHandler implements RequestHandler
 {
@@ -30,7 +31,7 @@ final readonly class CerrarSesionHandler implements RequestHandler
         $aCerrar = [];
 
         if ($peticion->refreshToken !== null) {
-            $sesion = $this->sesiones->porRefreshHash(hash('sha256', $peticion->refreshToken));
+            $sesion = $this->sesiones->porRefreshHash(TokenDeRenovacion::hashDe($peticion->refreshToken));
 
             // Con el token de una persona no se cierra la sesión de otra.
             if ($sesion instanceof SesionDeAplicacion && ! $sesion->persona()->equals($peticion->persona)) {
