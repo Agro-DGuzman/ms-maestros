@@ -55,7 +55,7 @@ final readonly class RenovarSesionHandler implements RequestHandler
         assert($emitido instanceof TokenEmitido);
 
         // Rotación: el refresh viejo deja de servir en cuanto se usa.
-        $sesion->asociarRefresh($emitido->refreshToken);
+        $sesion->asociarRefresh($emitido->refreshToken, $this->reloj->ahora());
         $this->sesiones->save($sesion);
 
         return $token;

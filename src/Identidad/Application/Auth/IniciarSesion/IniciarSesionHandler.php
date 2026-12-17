@@ -112,7 +112,7 @@ final readonly class IniciarSesionHandler implements RequestHandler
         $emitido = $token->value();
         assert($emitido instanceof TokenEmitido);
 
-        $sesion->asociarRefresh($emitido->refreshToken);
+        $sesion->asociarRefresh($emitido->refreshToken, $ahora);
         $this->sesiones->save($sesion);
 
         return ResultWithValue::of([
