@@ -824,12 +824,20 @@ curl -s localhost:8082/realms/master/.well-known/openid-configuration
   de la semilla son `C-00xxxx` y `GRP-0xx`.
   - **Ya no tiene propiedades.** Sus ids eran reales y la carga inicial les
     devolvió el dueño verdadero.
-  - **Los socios se borran cuando el equipo de la App tenga otra cuenta de
-    prueba.** Sin ellos, esos tres números dejan de entrar.
-  - **`70741828` hoy prueba con SOGIMA.** Es contacto de `10057` y `12405`
-    (`p-99910057`, `p-99912405`), que SAP no tiene: el primer envío de SAP de
-    cualquiera de esos dos socios da de baja el contacto, y el número pierde
-    SOGIMA.
+  - **Los tres números ya no entran por la semilla**: sus contactos de la
+    semilla están dados de baja desde noviembre, así que sus socios ya no
+    les hacen falta para entrar.
+  - **Cada número ve un grupo de socios reales**, por contactos de prueba
+    «PRUEBA APP» que SAP no tiene (`p-999{cardCode}`, `p-998…`, `p-997…`).
+    Al 16/12/2026, `70741828` ve SOGIMA (11 socios), `71112233` MONASTERIO
+    (13) y `72112233` PESO AGROPECUARIA (5). El primer envío de SAP de un
+    socio da de baja su contacto de prueba, y el número deja de verlo: así se
+    fue `12405`.
+  - **`72112233` también está en SAP, a propósito**: es el celular de
+    «CONTADOR» (`p-2398`), contacto del socio `12434`, cargado por el equipo
+    para probar. No es una persona real, así que la regla de abajo no aplica.
+    Hoy no suma nada porque `12434` está inactivo; si SAP lo activa, el
+    número lo ve, y es del mismo grupo.
 
   **Los tres números son inventados.** Mientras estén en `OTP_ECO_NUMEROS`
   no reciben WhatsApp, así que se puede prender con ellos en la lista; quien
