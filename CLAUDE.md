@@ -371,12 +371,15 @@ la línea siguiente ya dice, sobra.
   **El JSON del realm no cambia un realm que ya existe** (`--import-realm`
   saltea uno que está): en Azure se cambian con `kcadm.sh` desde la consola del
   Container App de Keycloak.
-  **Un refresh token usado que vuelve más de 2 minutos después cierra la
-  sesión** y la revoca en Keycloak; dentro de esos 2 minutos es un reintento y
-  renueva. Cada token de la sesión queda en `identidad.tokens_de_renovacion`,
-  solo el hash. `revokeRefreshToken` tiene que quedar **apagado**: el reintento
-  le presenta a Keycloak un token ya usado, y prendido, la persona vuelve a
-  pedir el código.
+  **Un refresh token usado o descartado que vuelve más de 2 minutos después
+  cierra la sesión** y la revoca en Keycloak; dentro de esos 2 minutos es un
+  reintento y renueva. Cada token de la sesión queda en
+  `identidad.tokens_de_renovacion`, solo el hash. **Esa tabla tiene que existir
+  en Azure antes que la imagen que la usa**, igual que la réplica: la
+  renovación la lee en cada pedido, y sin ella cada `/auth/refresh` responde 500
+  y todos quedan afuera a los 5 minutos. `revokeRefreshToken` tiene que quedar
+  **apagado**: el reintento le presenta a Keycloak un token ya usado, y
+  prendido, la persona vuelve a pedir el código.
 - **«Quién emite» y «dónde está» son dos valores distintos.** `KEYCLOAK_ISSUER`
   es la identidad que viaja como `iss` dentro de cada token; `KEYCLOAK_BASE_URL`
   es la dirección de red por la que se llama a Keycloak. En local coinciden y el
