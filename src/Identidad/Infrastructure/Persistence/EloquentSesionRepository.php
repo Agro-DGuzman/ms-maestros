@@ -14,6 +14,7 @@ use Identidad\Domain\Dispositivos\TokenPush;
 use Identidad\Domain\Sesiones\IdDeSesion;
 use Identidad\Domain\Sesiones\SesionDeAplicacion;
 use Identidad\Domain\Sesiones\SesionRepository;
+use Identidad\Domain\Sesiones\TokenDeRenovacion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Maestros\Domain\Contactos\IdDePersona;
@@ -31,6 +32,7 @@ final class EloquentSesionRepository implements SesionRepository
     {
         assert($agregado instanceof SesionDeAplicacion);
         self::sinValoresEnElError(fn () => SesionRecord::query()->create($this->aFila($agregado)));
+        $this->guardarTokens($agregado);
     }
 
     public function save(AggregateRoot $agregado): void
@@ -40,14 +42,35 @@ final class EloquentSesionRepository implements SesionRepository
             ['id_de_sesion' => $agregado->idDeSesion()->value()],
             $this->aFila($agregado),
         ));
+        $this->guardarTokens($agregado);
+    }
+
+    /**
+     * Solo los que la sesión trae cargados, y nunca se borra uno: una sesión
+     * leída por otro camino llega sin tokens y no toca la tabla.
+     */
+    private function guardarTokens(SesionDeAplicacion $sesion): void
+    {
+        foreach ($sesion->tokensDeRenovacion() as $token) {
+            self::sinValoresEnElError(fn () => TokenDeRenovacionRecord::query()->updateOrCreate(
+                ['hash' => $token->hash],
+                [
+                    'id_de_sesion' => $sesion->idDeSesion()->value(),
+                    'emitido_en' => $token->emitidoEn->format('Y-m-d H:i:s'),
+                    'usado_en' => $token->usadoEn?->format('Y-m-d H:i:s'),
+                    'descartado_en' => $token->descartadoEn?->format('Y-m-d H:i:s'),
+                ],
+            ));
+        }
     }
 
     /**
      * Laravel arma el mensaje de una QueryException con los valores de la
      * consulta, y ese mensaje va al log: entre ellos está el token push, que no
-     * se escribe nunca (NP16). Se relanza la misma excepción con los valores
-     * tapados; el SQL y el error del motor siguen ahí. Va en toda consulta que
-     * lleva el token, también en las que solo leen.
+     * se escribe nunca (NP16), y el hash de un refresh token. Se relanza la
+     * misma excepción con los valores tapados; el SQL y el error del motor
+     * siguen ahí. Va en toda consulta que lleva uno de los dos, también en las
+     * que solo leen.
      *
      * @template T
      *
@@ -86,9 +109,55 @@ final class EloquentSesionRepository implements SesionRepository
 
     public function porRefreshHash(string $hash): ?SesionDeAplicacion
     {
-        $record = SesionRecord::query()->where('refresh_token_hash', $hash)->first();
+        return self::sinValoresEnElError(fn (): ?SesionDeAplicacion => $this->conSusTokens($hash, bloquear: false));
+    }
 
-        return $record === null ? null : $this->aDominio($record);
+    public function porRefreshHashParaRenovar(string $hash): ?SesionDeAplicacion
+    {
+        return self::sinValoresEnElError(fn (): ?SesionDeAplicacion => $this->conSusTokens($hash, bloquear: true));
+    }
+
+    /**
+     * La sesión se toma bloqueada antes de leer sus tokens: así, de dos
+     * renovaciones que llegan a la vez, la segunda lee lo que confirmó la
+     * primera y cuenta como reintento, en lugar de descartarle el token nuevo.
+     * Se cargan solo los vigentes y el presentado: una sesión de 30 días junta
+     * miles de usados que la regla no necesita.
+     */
+    private function conSusTokens(string $hash, bool $bloquear): ?SesionDeAplicacion
+    {
+        $registrado = TokenDeRenovacionRecord::query()->find($hash);
+
+        $consulta = SesionRecord::query();
+
+        if ($bloquear) {
+            $consulta->lockForUpdate();
+        }
+
+        // Una sesión abierta antes del registro de tokens solo tiene la columna vieja.
+        $record = $registrado !== null
+            ? $consulta->whereKey($registrado->id_de_sesion)->first()
+            : $consulta->where('refresh_token_hash', $hash)->first();
+
+        if ($record === null) {
+            return null;
+        }
+
+        $tokens = array_values(TokenDeRenovacionRecord::query()
+            ->where('id_de_sesion', $record->id_de_sesion)
+            ->where(fn (Builder $q) => $q
+                ->whereKey($hash)
+                ->orWhere(fn (Builder $vigentes) => $vigentes->whereNull('usado_en')->whereNull('descartado_en')))
+            ->get()
+            ->map(fn (TokenDeRenovacionRecord $t): TokenDeRenovacion => new TokenDeRenovacion(
+                $t->hash,
+                $t->emitido_en->toDateTimeImmutable(),
+                $t->usado_en?->toDateTimeImmutable(),
+                $t->descartado_en?->toDateTimeImmutable(),
+            ))
+            ->all());
+
+        return $this->aDominio($record, $tokens);
     }
 
     /** @return list<SesionDeAplicacion> */
@@ -168,7 +237,8 @@ final class EloquentSesionRepository implements SesionRepository
         );
     }
 
-    private function aDominio(SesionRecord $record): SesionDeAplicacion
+    /** @param  list<TokenDeRenovacion>  $tokens */
+    private function aDominio(SesionRecord $record, array $tokens = []): SesionDeAplicacion
     {
         $instalacion = $record->id_de_instalacion;
         $plataforma = $record->plataforma;
@@ -191,6 +261,7 @@ final class EloquentSesionRepository implements SesionRepository
             $record->cerrada_en?->toDateTimeImmutable(),
             $record->refresh_token_hash === null ? null : (string) $record->refresh_token_hash,
             $record->token_push_actualizado_en?->toDateTimeImmutable(),
+            $tokens,
         );
     }
 

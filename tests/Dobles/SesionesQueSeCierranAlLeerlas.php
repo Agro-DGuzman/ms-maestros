@@ -61,6 +61,11 @@ final class SesionesQueSeCierranAlLeerlas implements SesionRepository
         return $this->base->porRefreshHash($hash);
     }
 
+    public function porRefreshHashParaRenovar(string $hash): ?SesionDeAplicacion
+    {
+        return $this->base->porRefreshHashParaRenovar($hash);
+    }
+
     public function abiertasConInstalacion(IdDeInstalacion $instalacion, DateTimeImmutable $ahora): array
     {
         return $this->base->abiertasConInstalacion($instalacion, $ahora);

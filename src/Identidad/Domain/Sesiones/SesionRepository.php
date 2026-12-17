@@ -15,7 +15,18 @@ interface SesionRepository extends Repository
     /** @return list<SesionDeAplicacion> */
     public function abiertasDe(IdDePersona $persona): array;
 
+    /**
+     * Por cualquier refresh token registrado de la sesión, vigente o no, o por
+     * la columna vieja si la sesión es anterior al registro. Trae cargados solo
+     * los tokens vigentes y el presentado.
+     */
     public function porRefreshHash(string $hash): ?SesionDeAplicacion;
+
+    /**
+     * Igual que porRefreshHash, pero deja la sesión bloqueada hasta el fin de
+     * la transacción: dos renovaciones de la misma sesión van de a una.
+     */
+    public function porRefreshHashParaRenovar(string $hash): ?SesionDeAplicacion;
 
     /**
      * Las abiertas con esa instalación, de cualquier persona: un teléfono es
