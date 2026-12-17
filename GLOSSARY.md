@@ -39,6 +39,22 @@ _Avoid_: Borrar, eliminar, ocultar
 
 ## Acceso
 
+**Sesión**:
+El tiempo que una persona queda adentro de la App en un teléfono sin volver a
+pedir el código por WhatsApp. Termina por **inactividad**, al cumplir su
+**duración máxima**, cuando la persona sale, o cuando se cierra por seguridad.
+_Avoid_: Refresh token, login, token
+
+**Inactividad**:
+El plazo que una **sesión** aguanta sin que la persona use la App; pasado ese
+plazo, vuelve a entrar con el código.
+_Avoid_: Timeout, idle, vencimiento
+
+**Duración máxima**:
+El plazo de una **sesión** desde que la persona entró, la use o no; pasado ese
+plazo, vuelve a pedir el código aunque use la App todos los días.
+_Avoid_: Vida del token, expiración
+
 **Deshabilitar**:
 Quitarle a una persona el acceso a la App. Nunca se usa para productos.
 _Avoid_: Bloquear, dar de baja, ocultar
