@@ -9,8 +9,6 @@ use Core\Contracts\RequestHandler;
 use Core\Results\Result;
 use Maestros\Application\Eventos\RegistroDeSocioActualizado;
 use Maestros\Domain\Contactos\ContactoRepository;
-use Maestros\Domain\Grupos\GrupoEconomico;
-use Maestros\Domain\Grupos\GrupoRepository;
 use Maestros\Domain\Socios\Socio;
 use Maestros\Domain\Socios\SocioErrors;
 use Maestros\Domain\Socios\SocioRepository;
@@ -26,7 +24,6 @@ final readonly class DarDeBajaSocioHandler implements RequestHandler
     public function __construct(
         private SocioRepository $socios,
         private ContactoRepository $contactos,
-        private GrupoRepository $grupos,
         private RegistroDeSocioActualizado $registro,
         private LoggerInterface $log,
     ) {}
@@ -52,14 +49,9 @@ final readonly class DarDeBajaSocioHandler implements RequestHandler
     /** De lo guardado, como en ReplicarSocioHandler: la vigencia de la baja va al segundo. */
     private function publicar(DarDeBajaSocio $peticion): void
     {
-        $dado = $this->socios->find($peticion->socio);
-        assert($dado instanceof Socio);
-
-        $grupo = $dado->grupo() === null ? null : $this->grupos->find($dado->grupo());
-
         // Sin línea es un socio de la semilla: ms-comercial no lo tiene y
         // rechazaría la foto (EM4). La baja vale igual.
-        if (! $this->registro->registrar($dado, $grupo instanceof GrupoEconomico ? $grupo : null)) {
+        if (! $this->registro->registrar($peticion->socio)) {
             $this->log->warning('Baja sin evento: el socio no tiene línea', ['cardCode' => $peticion->socio->value()]);
         }
     }

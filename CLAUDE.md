@@ -220,6 +220,9 @@ la línea siguiente ya dice, sobra.
     baja, en la puesta en marcha y después de que ms-comercial borre los
     suyos (paso 3 del 12.3 de su guía). Se puede volver a correr para
     republicar: el sello hace que comercial no descarte la segunda vuelta.
+    Va **una transacción por socio**, así no deja bloqueados a los ya
+    publicados mientras corre; desde la consola del Container App tarda
+    segundos, y desde la imagen local, con la base lejos, varios minutos.
   - **`maestros.sellos_de_publicacion` tiene que existir en Azure antes que
     la imagen que la usa**: la ingesta de socios la lee en cada envío, así
     que una revisión nueva sin la tabla responde 500 a cada socio.

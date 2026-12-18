@@ -142,11 +142,7 @@ final readonly class ReplicarSocioHandler implements RequestHandler
      */
     private function publicar(CodigoDeSocio $codigo): void
     {
-        $socio = $this->socios->find($codigo);
-        assert($socio instanceof Socio);
-
-        $grupo = $socio->grupo() === null ? null : $this->grupos->find($socio->grupo());
-        $this->registro->registrar($socio, $grupo instanceof GrupoEconomico ? $grupo : null);
+        $this->registro->registrar($codigo);
     }
 
     /**
@@ -161,7 +157,7 @@ final readonly class ReplicarSocioHandler implements RequestHandler
 
         foreach ($this->socios->conLineaYSinBajaDelGrupo($id) as $socio) {
             if (! $socio->codigoDeSocio()->equals($ingresado)) {
-                $this->registro->registrar($socio, $grupo);
+                $this->registro->registrar($socio->codigoDeSocio(), $grupo);
             }
         }
     }
@@ -184,11 +180,15 @@ final readonly class ReplicarSocioHandler implements RequestHandler
             return false;
         }
 
-        $this->grupos->save(GrupoEconomico::replica($id, $cuerpo->grupo->nombre, $cuerpo->vigenteDesde, $cuerpo->grupo->segmento));
+        $nuevo = GrupoEconomico::replica($id, $cuerpo->grupo->nombre, $cuerpo->vigenteDesde, $cuerpo->grupo->segmento);
+        $this->grupos->save($nuevo);
 
+        // Contra lo que quedó guardado y no contra el cuerpo: el grupo recorta y
+        // guarda un segmento vacío como null, y comparar el crudo republicaba
+        // el grupo entero en cada envío.
         return ! $guardado instanceof GrupoEconomico
-            || $guardado->nombre() !== $cuerpo->grupo->nombre
-            || $guardado->segmento() !== $cuerpo->grupo->segmento;
+            || $guardado->nombre() !== $nuevo->nombre()
+            || $guardado->segmento() !== $nuevo->segmento();
     }
 
     /** Un celular que no es un móvil boliviano no rechaza al socio: el contacto queda sin celular. */

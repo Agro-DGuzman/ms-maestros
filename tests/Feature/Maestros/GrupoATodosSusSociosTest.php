@@ -10,7 +10,11 @@ use Maestros\Application\Ingesta\GrupoIngresado;
 use Maestros\Application\Ingesta\OperacionDeIngesta;
 use Maestros\Application\Ingesta\ReplicarSocio\ReplicarSocio;
 use Maestros\Application\Ingesta\SocioIngresado;
+use Maestros\Domain\Grupos\IdDeGrupo;
 use Maestros\Domain\Socios\CodigoDeSocio;
+use Maestros\Domain\Socios\SocioRepository;
+use Maestros\Infrastructure\Persistence\EloquentSocioRepository;
+use Tests\Dobles\SociosConListaVieja;
 use Tests\Soporte\Contrato;
 use Tests\Soporte\CuerpoDeIngesta;
 
@@ -127,4 +131,31 @@ it('un grupo que no estaba guardado publica a los socios que lo referenciaban', 
 
     expect(codigosPublicados())->toBe(['C-900005', 'C-900006'])
         ->and(sobreDe('C-900005')['datos']['grupoEconomico']['codigo'])->toBe('GRP-777');
+});
+
+it('un segmento vacio, igual al guardado, no publica a nadie mas', function () {
+    // El controlador recorta y deja pasar "", y el grupo lo guarda como null:
+    // comparar contra el cuerpo crudo republicaba el grupo en cada envío.
+    reemplazar(CuerpoDeIngesta::socio(grupo: new GrupoIngresado('GRP-900', 'Grupo Prueba', ''), vigenteDesde: '2026-10-05T13:00:00Z'));
+    vaciarOutbox();
+
+    reemplazar(CuerpoDeIngesta::socio(grupo: new GrupoIngresado('GRP-900', 'Grupo Prueba', ''), vigenteDesde: '2026-10-05T14:00:00Z'));
+
+    expect(codigosPublicados())->toBe(['C-900001']);
+});
+
+it('el resto del grupo sale como esta guardado, no como se leyo la lista', function () {
+    // La lista se leyó antes de la baja de C-900002; la publicación del grupo
+    // llega después. Con la copia vieja y un sello nuevo, comercial le quitaba
+    // la baja.
+    $lista = app(SocioRepository::class)->conLineaYSinBajaDelGrupo(IdDeGrupo::desde('GRP-900'));
+    app(Mediator::class)->send(new DarDeBajaSocio(CodigoDeSocio::desde('C-900002'), new DateTimeImmutable('2026-10-05T12:20:00Z')));
+    app()->instance(SocioRepository::class, new SociosConListaVieja(app(EloquentSocioRepository::class), $lista));
+    vaciarOutbox();
+
+    reemplazar(CuerpoDeIngesta::socio(grupo: new GrupoIngresado('GRP-900', 'Grupo Prueba Renombrado', 'Agroindustrial'), vigenteDesde: '2026-10-05T13:00:00Z'));
+
+    expect(sobreDe('C-900002')['datos']['deBaja'])->toBeTrue()
+        ->and(sobreDe('C-900002')['datos']['grupoEconomico']['nombre'])->toBe('Grupo Prueba Renombrado')
+        ->and(sobreDe('C-900002')['ocurridoEn'])->toBe('2026-10-05T12:20:00.000002Z');
 });
