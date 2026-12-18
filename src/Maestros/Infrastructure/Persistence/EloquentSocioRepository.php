@@ -54,6 +54,20 @@ final class EloquentSocioRepository implements SocioRepository
         );
     }
 
+    public function conLineaYSinBajaDelGrupo(IdDeGrupo $grupo): array
+    {
+        return array_values(
+            SocioRecord::query()
+                ->where('id_de_grupo', $grupo->value())
+                ->whereNotNull('linea_de_credito')
+                ->whereNull('dado_de_baja_el')
+                ->orderBy('codigo_de_socio')
+                ->get()
+                ->map(fn (SocioRecord $record): Socio => $this->aDominio($record))
+                ->all(),
+        );
+    }
+
     private function aDominio(SocioRecord $record): Socio
     {
         $grupo = $record->id_de_grupo;

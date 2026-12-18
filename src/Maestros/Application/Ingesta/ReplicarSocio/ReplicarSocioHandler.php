@@ -97,9 +97,7 @@ final readonly class ReplicarSocioHandler implements RequestHandler
         $grupo = $cuerpo->grupo === null ? null : IdDeGrupo::desde($cuerpo->grupo->codigo);
         $ids = array_map(static fn ($c): IdDePersona => IdDePersona::deContactoSap($c->codigo), $cuerpo->contactos);
 
-        if ($cuerpo->grupo !== null && $grupo !== null) {
-            $this->escribirGrupo($grupo, $cuerpo);
-        }
+        $grupoCambio = $cuerpo->grupo !== null && $grupo !== null && $this->escribirGrupo($grupo, $cuerpo);
 
         $this->socios->save(Socio::replica(
             $codigo,
@@ -130,6 +128,10 @@ final readonly class ReplicarSocioHandler implements RequestHandler
         $this->contactos->darDeBajaLosQueNoVinieron($codigo, array_values($ids), $peticion->momento);
         $this->publicar($codigo);
 
+        if ($grupoCambio && $grupo !== null) {
+            $this->publicarElRestoDelGrupo($grupo, $codigo);
+        }
+
         return ResultWithValue::of(ResultadoDeIngesta::Aplicado);
     }
 
@@ -148,20 +150,45 @@ final readonly class ReplicarSocioHandler implements RequestHandler
     }
 
     /**
+     * El grupo entra solo dentro de un socio, así que un nombre nuevo llegaría
+     * a comercial solo en el socio que lo trajo (NG2). El grupo se lee una vez:
+     * el más grande tiene cientos de socios.
+     */
+    private function publicarElRestoDelGrupo(IdDeGrupo $id, CodigoDeSocio $ingresado): void
+    {
+        $grupo = $this->grupos->find($id);
+        assert($grupo instanceof GrupoEconomico);
+
+        foreach ($this->socios->conLineaYSinBajaDelGrupo($id) as $socio) {
+            if (! $socio->codigoDeSocio()->equals($ingresado)) {
+                $this->registro->registrar($socio, $grupo);
+            }
+        }
+    }
+
+    /**
      * El grupo tiene su propia vigencia (D14): dos socios del mismo grupo se
      * leen en momentos distintos, y un nombre viejo no pisa uno nuevo.
+     *
+     * Dice si cambió lo que se publica del grupo: un grupo que no estaba
+     * guardado (sus socios salieron con `grupoEconomico: null`) o con otro
+     * nombre u otro segmento.
      */
-    private function escribirGrupo(IdDeGrupo $id, SocioIngresado $cuerpo): void
+    private function escribirGrupo(IdDeGrupo $id, SocioIngresado $cuerpo): bool
     {
         assert($cuerpo->grupo !== null);
 
         $guardado = $this->grupos->find($id);
 
         if ($guardado instanceof GrupoEconomico && ! Vigencia::esMasNuevo($cuerpo->vigenteDesde, $guardado->vigenteDesde())) {
-            return;
+            return false;
         }
 
         $this->grupos->save(GrupoEconomico::replica($id, $cuerpo->grupo->nombre, $cuerpo->vigenteDesde, $cuerpo->grupo->segmento));
+
+        return ! $guardado instanceof GrupoEconomico
+            || $guardado->nombre() !== $cuerpo->grupo->nombre
+            || $guardado->segmento() !== $cuerpo->grupo->segmento;
     }
 
     /** Un celular que no es un móvil boliviano no rechaza al socio: el contacto queda sin celular. */

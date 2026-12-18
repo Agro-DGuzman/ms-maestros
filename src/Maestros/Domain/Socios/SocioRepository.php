@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Maestros\Domain\Socios;
 
 use Core\Contracts\Repository;
+use Maestros\Domain\Grupos\IdDeGrupo;
 
 interface SocioRepository extends Repository
 {
@@ -16,4 +17,12 @@ interface SocioRepository extends Repository
      * @return list<Socio>
      */
     public function conLineaYSinBaja(): array;
+
+    /**
+     * Los mismos, de un grupo: los que tienen que recibir su nombre nuevo
+     * cuando cambia (NG2).
+     *
+     * @return list<Socio>
+     */
+    public function conLineaYSinBajaDelGrupo(IdDeGrupo $grupo): array;
 }
