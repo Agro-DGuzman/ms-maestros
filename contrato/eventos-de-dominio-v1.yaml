@@ -151,7 +151,7 @@ components:
     GrupoEconomico:
       type: object
       required: [codigo, nombre]
-      description: La forma de la ingesta de socios de ms-maestros. Comercial guarda solo el código.
+      description: La forma de la ingesta de socios de ms-maestros. Comercial guarda el código y el nombre, que sale en el estado de cuenta; el segmento no.
       properties:
         codigo:
           type: string

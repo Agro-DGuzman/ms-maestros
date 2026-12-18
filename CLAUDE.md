@@ -194,8 +194,17 @@ la línea siguiente ya dice, sobra.
   de ms-comercial: un arreglo en uno se lleva a mano al otro.
   - **El evento nace en la transacción del socio**: `ReplicarSocio` y
     `DarDeBajaSocio` lo dejan en `maestros.evento_saliente`, y si el outbox
-    falla no queda el socio. Sale de lo **guardado**, no del cuerpo: el
-    `ocurridoEn` es el `vigenteDesde` al segundo, como la réplica.
+    falla no queda el socio. Sale de lo **guardado**, no del cuerpo.
+  - **El `ocurridoEn` es `max(vigencia, sello) + 1 µs`**, nunca la vigencia
+    tal cual (`docs/superpowers/specs/2026-12-18-nombre-del-grupo-a-todos-sus-socios-design.md`).
+    ms-comercial reemplaza un socio solo con un `ocurridoEn` estrictamente
+    mayor y descarta uno igual sin avisar; el sello, el último publicado de
+    cada socio, vive en `maestros.sellos_de_publicacion` y se guarda en la
+    misma transacción que el evento. Así ningún evento nuestro se descarta,
+    tampoco una republicación.
+  - **Un cambio de nombre o de segmento de un grupo publica a cada socio del
+    grupo** con línea y sin baja, no solo al que lo trajo: el grupo entra
+    solo dentro de un socio. También un grupo que llega por primera vez.
   - **Un socio sin línea no se publica** (la semilla y el importador):
     ms-comercial lo mandaría a mensajes muertos. Su baja se guarda igual.
   - **`eventos:consumir`** corre en `ms-maestros-consumidor`, **con una sola
@@ -207,9 +216,13 @@ la línea siguiente ya dice, sobra.
     la quinta entrega van a mensajes muertos, donde lo ve la alerta. Un
     `eventoId` ya registrado en `maestros.evento_procesado` sale como
     duplicado.
-  - **`eventos:publicar-socios`** encola una vez todos los socios con línea y
-    sin baja, en la puesta en marcha y después de que ms-comercial borre los
-    suyos (paso 3 del 12.3 de su guía).
+  - **`eventos:publicar-socios`** encola todos los socios con línea y sin
+    baja, en la puesta en marcha y después de que ms-comercial borre los
+    suyos (paso 3 del 12.3 de su guía). Se puede volver a correr para
+    republicar: el sello hace que comercial no descarte la segunda vuelta.
+  - **`maestros.sellos_de_publicacion` tiene que existir en Azure antes que
+    la imagen que la usa**: la ingesta de socios la lee en cada envío, así
+    que una revisión nueva sin la tabla responde 500 a cada socio.
 - **Las notificaciones push salen de ms-maestros, por Firebase**
   (`docs/superpowers/specs/2026-11-10-notificaciones-push-design.md`).
   - **Todo push nace de un aviso de la bandeja de ms-comercial**, que llega como
@@ -866,6 +879,12 @@ curl -s localhost:8082/realms/master/.well-known/openid-configuration
   ese número. Si alguno aparece como contacto de un socio real, hay que
   sacarlo de la lista y deshabilitarlo en el momento: ya tiene credencial, y
   con el eco cualquiera que conozca el número entra como esa persona.
+- **ms-comercial tiene que enmendar ED3** del contrato de eventos, que dice
+  que el `ocurridoEn` es el `vigenteDesde`: con el sello sale un microsegundo
+  después, o más. Cuando lo enmienden, se vuelve a copiar el archivo.
+- **Preguntar al equipo del Sincronizador** si manda los socios cuando cambia
+  `@GRUPOECO_SEGMENT`. Si no, un nombre nuevo de grupo llega recién con el
+  primer socio del grupo que SAP mande por otro motivo.
 - **Prender `GATEWAY_SECRETO_EN_V1`** cuando el APIM mande `X-Gateway-Secret`
   también en `/v1`. Hasta entonces la App se puede llamar saltándose el APIM.
 - **El contrato del repo va adelante del visor (17/11/2026).** Por única vez,
