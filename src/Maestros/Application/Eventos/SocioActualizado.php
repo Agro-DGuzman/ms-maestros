@@ -26,7 +26,7 @@ final class SocioActualizado
      * El grupo llega aparte porque el socio guarda solo su código; un grupo
      * que no está guardado viaja como `null`, igual que no tener grupo.
      */
-    public static function de(Socio $socio, ?GrupoEconomico $grupo): ?EventoSaliente
+    public static function de(Socio $socio, ?GrupoEconomico $grupo, DateTimeImmutable $ocurridoEn): ?EventoSaliente
     {
         $linea = $socio->lineaDeCredito();
 
@@ -41,9 +41,9 @@ final class SocioActualizado
         $sobre = [
             'eventoId' => $eventoId,
             'tipo' => self::TIPO,
-            // El vigenteDesde con el que se guardó: así la foto del bus y la de
-            // SAP se ordenan con el mismo reloj.
-            'ocurridoEn' => $socio->vigenteDesde()->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
+            // El sello de publicación (SelloDePublicacion), no la vigencia
+            // tal cual: comercial descarta un ocurridoEn igual al anterior.
+            'ocurridoEn' => $ocurridoEn->setTimezone($utc)->format('Y-m-d\TH:i:s.u\Z'),
             'origen' => 'ms-maestros',
             'clave' => ['objeto' => 'socio', 'cardCode' => $cardCode],
             'version' => 1,

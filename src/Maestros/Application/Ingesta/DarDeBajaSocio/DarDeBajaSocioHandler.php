@@ -7,8 +7,7 @@ namespace Maestros\Application\Ingesta\DarDeBajaSocio;
 use Core\Contracts\Request;
 use Core\Contracts\RequestHandler;
 use Core\Results\Result;
-use Maestros\Application\Eventos\SalidaDeEventos;
-use Maestros\Application\Eventos\SocioActualizado;
+use Maestros\Application\Eventos\RegistroDeSocioActualizado;
 use Maestros\Domain\Contactos\ContactoRepository;
 use Maestros\Domain\Grupos\GrupoEconomico;
 use Maestros\Domain\Grupos\GrupoRepository;
@@ -28,7 +27,7 @@ final readonly class DarDeBajaSocioHandler implements RequestHandler
         private SocioRepository $socios,
         private ContactoRepository $contactos,
         private GrupoRepository $grupos,
-        private SalidaDeEventos $salida,
+        private RegistroDeSocioActualizado $registro,
         private LoggerInterface $log,
     ) {}
 
@@ -57,16 +56,11 @@ final readonly class DarDeBajaSocioHandler implements RequestHandler
         assert($dado instanceof Socio);
 
         $grupo = $dado->grupo() === null ? null : $this->grupos->find($dado->grupo());
-        $evento = SocioActualizado::de($dado, $grupo instanceof GrupoEconomico ? $grupo : null);
 
         // Sin línea es un socio de la semilla: ms-comercial no lo tiene y
         // rechazaría la foto (EM4). La baja vale igual.
-        if ($evento === null) {
+        if (! $this->registro->registrar($dado, $grupo instanceof GrupoEconomico ? $grupo : null)) {
             $this->log->warning('Baja sin evento: el socio no tiene línea', ['cardCode' => $peticion->socio->value()]);
-
-            return;
         }
-
-        $this->salida->registrar($evento);
     }
 }

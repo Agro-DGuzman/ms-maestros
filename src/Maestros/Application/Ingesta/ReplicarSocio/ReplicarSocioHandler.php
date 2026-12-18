@@ -9,8 +9,7 @@ use Core\Contracts\RequestHandler;
 use Core\Results\DomainException;
 use Core\Results\Result;
 use Core\Results\ResultWithValue;
-use Maestros\Application\Eventos\SalidaDeEventos;
-use Maestros\Application\Eventos\SocioActualizado;
+use Maestros\Application\Eventos\RegistroDeSocioActualizado;
 use Maestros\Application\Ingesta\IngestaErrors;
 use Maestros\Application\Ingesta\OperacionDeIngesta;
 use Maestros\Application\Ingesta\ResultadoDeIngesta;
@@ -44,7 +43,7 @@ final readonly class ReplicarSocioHandler implements RequestHandler
         private SocioRepository $socios,
         private GrupoRepository $grupos,
         private ContactoRepository $contactos,
-        private SalidaDeEventos $salida,
+        private RegistroDeSocioActualizado $registro,
     ) {}
 
     public function handle(Request $peticion): Result
@@ -135,9 +134,9 @@ final readonly class ReplicarSocioHandler implements RequestHandler
     }
 
     /**
-     * El evento sale de lo guardado y no del cuerpo: la réplica guarda la
-     * vigencia al segundo, y la foto del bus tiene que ordenarse igual que
-     * ella. En la misma transacción, así un corte no deja socio sin evento.
+     * El evento sale de lo guardado y no del cuerpo, con el sello de
+     * publicación (NG1). En la misma transacción, así un corte no deja socio
+     * sin evento.
      */
     private function publicar(CodigoDeSocio $codigo): void
     {
@@ -145,11 +144,7 @@ final readonly class ReplicarSocioHandler implements RequestHandler
         assert($socio instanceof Socio);
 
         $grupo = $socio->grupo() === null ? null : $this->grupos->find($socio->grupo());
-        $evento = SocioActualizado::de($socio, $grupo instanceof GrupoEconomico ? $grupo : null);
-
-        if ($evento !== null) {
-            $this->salida->registrar($evento);
-        }
+        $this->registro->registrar($socio, $grupo instanceof GrupoEconomico ? $grupo : null);
     }
 
     /**

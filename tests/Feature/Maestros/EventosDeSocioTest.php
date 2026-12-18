@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Maestros\Application\Eventos\EventoSaliente;
 use Maestros\Application\Eventos\SalidaDeEventos;
+use Maestros\Application\Eventos\SellosDePublicacion;
 use Maestros\Application\Ingesta\DarDeBajaSocio\DarDeBajaSocio;
 use Maestros\Application\Ingesta\OperacionDeIngesta;
 use Maestros\Application\Ingesta\ReplicarSocio\ReplicarSocio;
@@ -71,15 +72,16 @@ it('reemplazar deja otro evento con el ocurridoEn del cuerpo', function () {
     $sobres = sobresDelOutbox();
 
     expect($sobres)->toHaveCount(2)
-        ->and($sobres[1]['ocurridoEn'])->toBe('2026-10-05T13:00:00.000000Z');
+        ->and($sobres[1]['ocurridoEn'])->toBe('2026-10-05T13:00:00.000001Z');
 });
 
-it('el ocurridoEn es el vigenteDesde guardado, al segundo como la replica', function () {
-    // El Sincronizador manda microsegundos; la réplica guarda al segundo, y la
-    // foto del bus tiene que ser la guardada para ordenarse igual.
+it('el ocurridoEn es la vigencia guardada mas un microsegundo', function () {
+    // El Sincronizador manda microsegundos; la réplica guarda al segundo. El
+    // bus parte de lo guardado y suma un microsegundo (NG1): comercial descarta
+    // un ocurridoEn igual al que ya tiene.
     replicarConEvento(CuerpoDeIngesta::socio(vigenteDesde: '2026-10-05T12:00:00.866982+00:00'));
 
-    expect(sobresDelOutbox()[0]['ocurridoEn'])->toBe('2026-10-05T12:00:00.000000Z');
+    expect(sobresDelOutbox()[0]['ocurridoEn'])->toBe('2026-10-05T12:00:00.000001Z');
 });
 
 it('un cuerpo viejo no deja evento', function () {
@@ -102,7 +104,8 @@ it('un socio que pasa a proveedor deja su baja', function () {
     $sobres = sobresDelOutbox();
 
     expect($sobres)->toHaveCount(2)
-        ->and($sobres[1]['datos']['deBaja'])->toBeTrue();
+        ->and($sobres[1]['datos']['deBaja'])->toBeTrue()
+        ->and($sobres[1]['ocurridoEn'])->toBe('2026-10-05T12:30:00.000001Z');
 });
 
 it('el DELETE deja la baja con el momento de la baja', function () {
@@ -114,7 +117,7 @@ it('el DELETE deja la baja con el momento de la baja', function () {
 
     expect($sobres)->toHaveCount(2)
         ->and($sobres[1]['datos']['deBaja'])->toBeTrue()
-        ->and($sobres[1]['ocurridoEn'])->toBe('2026-10-05T15:00:00.000000Z');
+        ->and($sobres[1]['ocurridoEn'])->toBe('2026-10-05T15:00:00.000001Z');
 });
 
 it('la baja de un socio sin linea se guarda sin evento', function () {
@@ -122,7 +125,8 @@ it('la baja de un socio sin linea se guarda sin evento', function () {
 
     expect($resultado->isSuccess)->toBeTrue()
         ->and(SocioRecord::query()->find('C-004871')?->dado_de_baja_el)->not->toBeNull()
-        ->and(sobresDelOutbox())->toBe([]);
+        ->and(sobresDelOutbox())->toBe([])
+        ->and(DB::table('maestros_sellos_de_publicacion')->where('codigo_de_socio', 'C-004871')->exists())->toBeFalse();
 });
 
 it('si el outbox falla no queda el socio', function () {
@@ -144,5 +148,16 @@ it('si el outbox falla no queda el socio', function () {
     });
 
     expect(fn () => replicarConEvento(CuerpoDeIngesta::socio()))->toThrow(RuntimeException::class, 'el outbox no responde')
-        ->and(SocioRecord::query()->find('C-900001'))->toBeNull();
+        ->and(SocioRecord::query()->find('C-900001'))->toBeNull()
+        ->and(DB::table('maestros_sellos_de_publicacion')->count())->toBe(0);
+});
+
+it('cada evento deja el sello con el ocurridoEn que publico', function () {
+    replicarConEvento(CuerpoDeIngesta::socio());
+
+    $sello = app(SellosDePublicacion::class)->ultimoDe(CodigoDeSocio::desde('C-900001'));
+
+    expect($sello?->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d\TH:i:s.u\Z'))
+        ->toBe(sobresDelOutbox()[0]['ocurridoEn'])
+        ->toBe('2026-10-05T12:00:00.000001Z');
 });

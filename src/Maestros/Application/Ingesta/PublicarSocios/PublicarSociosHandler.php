@@ -8,8 +8,7 @@ use Core\Contracts\Request;
 use Core\Contracts\RequestHandler;
 use Core\Results\Result;
 use Core\Results\ResultWithValue;
-use Maestros\Application\Eventos\SalidaDeEventos;
-use Maestros\Application\Eventos\SocioActualizado;
+use Maestros\Application\Eventos\RegistroDeSocioActualizado;
 use Maestros\Domain\Grupos\GrupoEconomico;
 use Maestros\Domain\Grupos\GrupoRepository;
 use Maestros\Domain\Socios\SocioRepository;
@@ -23,7 +22,7 @@ final readonly class PublicarSociosHandler implements RequestHandler
     public function __construct(
         private SocioRepository $socios,
         private GrupoRepository $grupos,
-        private SalidaDeEventos $salida,
+        private RegistroDeSocioActualizado $registro,
     ) {}
 
     public function handle(Request $peticion): Result
@@ -48,10 +47,7 @@ final readonly class PublicarSociosHandler implements RequestHandler
                 $grupo = $grupos[$id->value()];
             }
 
-            $evento = SocioActualizado::de($socio, $grupo);
-
-            if ($evento !== null) {
-                $this->salida->registrar($evento);
+            if ($this->registro->registrar($socio, $grupo)) {
                 $encolados++;
             }
         }

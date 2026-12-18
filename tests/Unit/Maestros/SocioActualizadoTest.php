@@ -34,8 +34,14 @@ function grupoSogima(): GrupoEconomico
     return GrupoEconomico::replica(IdDeGrupo::desde('1435'), 'SOGIMA', new DateTimeImmutable('2026-10-13T16:50:19Z'));
 }
 
+/** El ocurridoEn lo decide quien publica (el sello); el evento lo usa tal cual. */
+function instanteDelEvento(): DateTimeImmutable
+{
+    return new DateTimeImmutable('2026-10-29T14:00:00.000007Z');
+}
+
 it('arma el sobre de la spec y valida contra el contrato', function () {
-    $evento = SocioActualizado::de(socioParaElEvento(), grupoSogima());
+    $evento = SocioActualizado::de(socioParaElEvento(), grupoSogima(), instanteDelEvento());
 
     expect($evento)->not->toBeNull();
     $sobre = $evento->sobre;
@@ -45,7 +51,7 @@ it('arma el sobre de la spec y valida contra el contrato', function () {
         ->and($sobre['origen'])->toBe('ms-maestros')
         ->and($sobre['version'])->toBe(1)
         ->and($sobre['clave'])->toBe(['objeto' => 'socio', 'cardCode' => '10057'])
-        ->and($sobre['ocurridoEn'])->toBe('2026-10-29T14:00:00.000000Z')
+        ->and($sobre['ocurridoEn'])->toBe('2026-10-29T14:00:00.000007Z')
         ->and($sobre['datos'])->toBe([
             'cardCode' => '10057',
             'razonSocial' => 'AGROPECUARIA SOGIMA SRL',
@@ -59,29 +65,29 @@ it('arma el sobre de la spec y valida contra el contrato', function () {
 });
 
 it('un ocurridoEn con desfase sale en UTC con Z', function () {
-    $evento = SocioActualizado::de(socioParaElEvento(vigente: '2026-10-29T10:00:00-04:00'), grupoSogima());
+    $evento = SocioActualizado::de(socioParaElEvento(), grupoSogima(), new DateTimeImmutable('2026-10-29T10:00:00.000001-04:00'));
 
-    expect($evento?->sobre['ocurridoEn'])->toBe('2026-10-29T14:00:00.000000Z');
+    expect($evento?->sobre['ocurridoEn'])->toBe('2026-10-29T14:00:00.000001Z');
 });
 
 it('sin grupo, o con un grupo que no esta guardado, sale con grupoEconomico null y valida', function (?string $grupo) {
-    $evento = SocioActualizado::de(socioParaElEvento(grupo: $grupo), null);
+    $evento = SocioActualizado::de(socioParaElEvento(grupo: $grupo), null, instanteDelEvento());
 
     expect($evento?->sobre['datos']['grupoEconomico'])->toBeNull()
         ->and(Contrato::diferenciasDeEsquema($evento?->sobre, 'eventos-de-dominio-v1.yaml', 'SocioActualizado'))->toBe([]);
 })->with(['sin grupo' => [null], 'grupo que no esta guardado' => ['GRP-099']]);
 
 it('un socio dado de baja sale con deBaja true, y uno inactivo con deBaja false', function () {
-    $dado = SocioActualizado::de(socioParaElEvento(baja: '2026-10-29T15:00:00Z'), grupoSogima());
-    $inactivo = SocioActualizado::de(socioParaElEvento(activo: false), grupoSogima());
+    $dado = SocioActualizado::de(socioParaElEvento(baja: '2026-10-29T15:00:00Z'), grupoSogima(), instanteDelEvento());
+    $inactivo = SocioActualizado::de(socioParaElEvento(activo: false), grupoSogima(), instanteDelEvento());
 
     expect($dado?->sobre['datos']['deBaja'])->toBeTrue()
         ->and($inactivo?->sobre['datos']['deBaja'])->toBeFalse();
 });
 
 it('cada foto lleva un eventoId distinto, UUID v4 en minusculas', function () {
-    $uno = SocioActualizado::de(socioParaElEvento(), grupoSogima());
-    $otro = SocioActualizado::de(socioParaElEvento(), grupoSogima());
+    $uno = SocioActualizado::de(socioParaElEvento(), grupoSogima(), instanteDelEvento());
+    $otro = SocioActualizado::de(socioParaElEvento(), grupoSogima(), instanteDelEvento());
 
     expect($uno?->eventoId)->not->toBe($otro?->eventoId)
         ->and($uno?->eventoId)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/')
@@ -90,5 +96,5 @@ it('cada foto lleva un eventoId distinto, UUID v4 en minusculas', function () {
 });
 
 it('un socio sin linea no se publica', function () {
-    expect(SocioActualizado::de(socioParaElEvento(linea: null), null))->toBeNull();
+    expect(SocioActualizado::de(socioParaElEvento(linea: null), null, instanteDelEvento()))->toBeNull();
 });
