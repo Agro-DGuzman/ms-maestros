@@ -45,3 +45,17 @@ it('la validacion de Laravel usa el mismo envelope, con 400 y el desglose por ca
             ['campo' => 'celular', 'codigo' => 'CAMPO_REQUERIDO', 'mensaje' => 'Requerido.'],
         ]);
 });
+
+it('sin pedir JSON en Accept, el error lleva el mismo envelope', function (string $accept, string $metodo, string $ruta, int $status, string $codigo) {
+    // Quien llama a la API puede no mandar Accept. El 422 de Laravel, en
+    // inglés, y su 500 genérico no son del contrato.
+    $this->call($metodo, $ruta, server: ['HTTP_ACCEPT' => $accept, 'CONTENT_TYPE' => 'application/json'], content: '{}')
+        ->assertStatus($status)
+        ->assertJsonPath('data', null)
+        ->assertJsonPath('success', false)
+        ->assertJsonPath('error.code', [$codigo]);
+})->with(['*/*', 'text/html'])->with([
+    'una validacion' => ['POST', '/_prueba/validacion', 400, 'CAMPO_REQUERIDO'],
+    'un error de dominio' => ['GET', '/_prueba/dominio', 404, 'SOCIO_NO_ENCONTRADO'],
+    'una ruta de la App' => ['POST', '/v1/auth/refresh', 400, 'CAMPO_REQUERIDO'],
+]);

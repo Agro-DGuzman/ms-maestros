@@ -45,10 +45,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend([IpRealDetrasDelIngress::class, EsquemaRealDetrasDelIngress::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Todo es API salvo el back-office, que lo mira una persona.
-        $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => ! $request->is('admin', 'admin/*') || $request->expectsJson(),
-        );
+        // Todo es API salvo el back-office, que lo mira una persona. No alcanza
+        // con mirar Accept: quien llama a la API puede no mandarlo, y recibiría
+        // el 422 o el 500 de Laravel en lugar del envelope.
+        $respondeJson = static fn (Request $peticion): bool => ! $peticion->is('admin', 'admin/*') || $peticion->expectsJson();
+
+        $exceptions->shouldRenderJsonWhen($respondeJson);
 
         // Un pedido sin ruta no pasa por ningún middleware de ruta, ForzarJson
         // incluido: sin esto, quien no manda Accept recibe la página HTML de
@@ -74,8 +76,8 @@ return Application::configure(basePath: dirname(__DIR__))
             return new JsonResponse(Envelope::fallo($error), MapaDeErroresHttp::status($error), $e->getHeaders());
         });
 
-        $exceptions->render(function (DomainException $e, Request $peticion): ?JsonResponse {
-            if (! $peticion->expectsJson()) {
+        $exceptions->render(function (DomainException $e, Request $peticion) use ($respondeJson): ?JsonResponse {
+            if (! $respondeJson($peticion)) {
                 return null;
             }
 
@@ -85,8 +87,8 @@ return Application::configure(basePath: dirname(__DIR__))
             );
         });
 
-        $exceptions->render(function (ValidationException $e, Request $peticion): ?JsonResponse {
-            if (! $peticion->expectsJson()) {
+        $exceptions->render(function (ValidationException $e, Request $peticion) use ($respondeJson): ?JsonResponse {
+            if (! $respondeJson($peticion)) {
                 return null;
             }
 
