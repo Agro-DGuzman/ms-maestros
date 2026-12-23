@@ -202,3 +202,62 @@ it('un reintento de una persona dada de baja en SAP cierra la sesion', function 
 
     expect(abiertasDeMonica())->toBe([]);
 });
+
+/**
+ * El contexto de cada renovación rechazada. El reuso no está acá: tiene su línea.
+ *
+ * @return list<array<array-key, mixed>>
+ */
+function renovacionesRechazadas(): array
+{
+    return array_values(array_map(
+        static fn (array $r): array => $r['contexto'],
+        array_filter(test()->log->registros, static fn (array $r): bool => $r['mensaje'] === 'Renovación rechazada' && $r['nivel'] === 'warning'),
+    ));
+}
+
+it('un token desconocido queda en el log sin el token', function () {
+    refrescar('inventado')->assertStatus(401);
+
+    $registros = (string) json_encode($this->log->registros);
+
+    expect(renovacionesRechazadas())->toBe([['motivo' => 'token desconocido']])
+        ->and($registros)->not->toContain('inventado')
+        ->and($registros)->not->toContain(hash('sha256', 'inventado'));
+});
+
+it('el rechazo de una sesion conocida dice el motivo, la persona y la sesion', function (Closure $preparar, array $motivo) {
+    $sesion = abiertasDeMonica()[0]->idDeSesion()->value();
+    $preparar->call($this);
+
+    refrescar($this->r0);
+
+    $registros = (string) json_encode($this->log->registros);
+
+    expect(renovacionesRechazadas())->toBe([[...$motivo, 'persona' => ReplicaDeEjemplo::MONICA, 'sesion' => $sesion]])
+        ->and($registros)->not->toContain($this->r0)
+        ->and($registros)->not->toContain(hash('sha256', $this->r0));
+})->with([
+    'cerrada' => [
+        fn () => $this->postJson('/v1/auth/logout', ['refreshToken' => $this->r0], CABECERAS_DEL_LOGOUT_TRAS_REUSO)->assertOk(),
+        ['motivo' => 'sesión cerrada'],
+    ],
+    'pasada la duracion maxima' => [
+        fn () => $this->reloj->avanzar(31 * 86400),
+        ['motivo' => 'sesión vencida'],
+    ],
+    'dada de baja en SAP' => [
+        fn () => ReplicaDeEjemplo::personaDadaDeBaja('p-8f2b1c40'),
+        ['motivo' => 'la persona ya no entra a la App'],
+    ],
+    'Keycloak no la renueva' => [
+        fn () => $this->emisor->renovacionCaida = true,
+        ['motivo' => 'Keycloak no la renovó', 'error' => 'IDENTIDAD_NO_DISPONIBLE'],
+    ],
+]);
+
+it('una renovacion que anda no deja rechazos en el log', function () {
+    refrescar($this->r0)->assertOk();
+
+    expect(renovacionesRechazadas())->toBe([]);
+});

@@ -389,7 +389,12 @@ la línea siguiente ya dice, sobra.
   Container App de Keycloak.
   **Un refresh token usado o descartado que vuelve más de 2 minutos después
   cierra la sesión** y la revoca en Keycloak; dentro de esos 2 minutos es un
-  reintento y renueva. Cada token de la sesión queda en
+  reintento y renueva. **Toda renovación rechazada deja una línea en el log**
+  de `ms-maestros` con el motivo, la persona y la sesión: `Renovación
+  rechazada`, `Keycloak rechazó la renovación` (con lo que contestó) o `Sesión
+  cerrada por reuso del refresh token`. Si a alguien le pidió el código y no
+  hay ninguna, el token no llegó: la App no lo presentó, o el pedido se cortó
+  antes (el APIM, o un cuerpo sin `refreshToken`, que es 400). Cada token de la sesión queda en
   `identidad.tokens_de_renovacion`, solo el hash. **Esa tabla tiene que existir
   en Azure antes que la imagen que la usa**, igual que la réplica: la
   renovación la lee en cada pedido, y sin ella cada `/auth/refresh` responde 500

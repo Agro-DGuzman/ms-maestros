@@ -94,6 +94,10 @@ final readonly class KeycloakEmisorDeToken implements EmisorDeToken
         }
 
         if ($alRechazarLaConcesion !== null && $respuesta->status() === 400 && $respuesta->json('error') === 'invalid_grant') {
+            // Es el caso de todos los días, no una caída, pero el motivo de
+            // Keycloak (venció, la sesión no existe) solo se ve acá.
+            $this->log->warning('Keycloak rechazó la renovación', ['motivo' => $respuesta->json('error_description')]);
+
             return ResultWithValue::failure($alRechazarLaConcesion);
         }
 

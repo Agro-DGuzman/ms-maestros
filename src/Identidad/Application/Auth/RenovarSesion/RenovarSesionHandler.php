@@ -6,6 +6,7 @@ namespace Identidad\Application\Auth\RenovarSesion;
 
 use Core\Contracts\Request;
 use Core\Contracts\RequestHandler;
+use Core\Results\Error;
 use Core\Results\Result;
 use Core\Results\ResultWithValue;
 use Identidad\Application\Contracts\DirectorioDeContactos;
@@ -36,8 +37,12 @@ final readonly class RenovarSesionHandler implements RequestHandler
         $ahora = $this->reloj->ahora();
         $sesion = $this->sesiones->porRefreshHashParaRenovar(TokenDeRenovacion::hashDe($peticion->refreshToken));
 
-        if (! $sesion instanceof SesionDeAplicacion || ! $sesion->estaAbierta($ahora)) {
-            return ResultWithValue::failure(SesionErrors::refreshInvalido());
+        if (! $sesion instanceof SesionDeAplicacion) {
+            return $this->rechazar('token desconocido');
+        }
+
+        if (! $sesion->estaAbierta($ahora)) {
+            return $this->rechazar($sesion->cerradaEn() === null ? 'sesión vencida' : 'sesión cerrada', $sesion);
         }
 
         $presentacion = $sesion->presentar($peticion->refreshToken, $ahora);
@@ -57,7 +62,7 @@ final readonly class RenovarSesionHandler implements RequestHandler
         }
 
         if ($presentacion === Presentacion::Desconocido) {
-            return ResultWithValue::failure(SesionErrors::refreshInvalido());
+            return $this->rechazar('token desconocido', $sesion);
         }
 
         // La sesión dura 30 días y el token 5 minutos: si la renovación no
@@ -67,7 +72,7 @@ final readonly class RenovarSesionHandler implements RequestHandler
             $sesion->cerrar($ahora);
             $this->sesiones->save($sesion);
 
-            return ResultWithValue::failure(SesionErrors::refreshInvalido());
+            return $this->rechazar('la persona ya no entra a la App', $sesion);
         }
 
         // Nada se escribe antes de que Keycloak responda: un Result fallido
@@ -76,7 +81,7 @@ final readonly class RenovarSesionHandler implements RequestHandler
         $token = $this->emisor->renovar($peticion->refreshToken);
 
         if ($token->isFailure()) {
-            return ResultWithValue::failure($token->error);
+            return $this->rechazar('Keycloak no la renovó', $sesion, $token->error);
         }
 
         $emitido = $token->value();
@@ -86,5 +91,24 @@ final readonly class RenovarSesionHandler implements RequestHandler
         $this->sesiones->save($sesion);
 
         return $token;
+    }
+
+    /**
+     * A la App le llega casi siempre el mismo error, a propósito. Sin esta
+     * línea, «me pide el código otra vez» no se puede distinguir de una App
+     * que no presentó el token. El token no se escribe, ni su hash.
+     */
+    private function rechazar(string $motivo, ?SesionDeAplicacion $sesion = null, ?Error $error = null): ResultWithValue
+    {
+        $this->log->warning('Renovación rechazada', [
+            'motivo' => $motivo,
+            ...($error === null ? [] : ['error' => $error->code]),
+            ...($sesion === null ? [] : [
+                'persona' => $sesion->persona()->value(),
+                'sesion' => $sesion->idDeSesion()->value(),
+            ]),
+        ]);
+
+        return ResultWithValue::failure($error ?? SesionErrors::refreshInvalido());
     }
 }

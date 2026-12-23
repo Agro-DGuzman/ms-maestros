@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use Identidad\Infrastructure\Keycloak\KeycloakEmisorDeToken;
 use Illuminate\Http\Client\Factory;
+use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Tests\Dobles\LoggerEspia;
 
-function emisorContra(Factory $http): KeycloakEmisorDeToken
+function emisorContra(Factory $http, LoggerInterface $log = new NullLogger): KeycloakEmisorDeToken
 {
-    return new KeycloakEmisorDeToken($http, new NullLogger, 'http://keycloak', 'agropartners', 'ms-maestros', 'secreto', 5);
+    return new KeycloakEmisorDeToken($http, $log, 'http://keycloak', 'agropartners', 'ms-maestros', 'secreto', 5);
 }
 
 it('un refresh que Keycloak ya no acepta es REFRESH_TOKEN_INVALIDO, no un problema nuestro', function () {
@@ -30,4 +32,18 @@ it('cualquier otro rechazo de Keycloak sigue siendo un problema nuestro', functi
     $http->fake(['*' => $http->response(['error' => 'invalid_request'], 400)]);
 
     expect(emisorContra($http)->renovar('refresh')->error->code)->toBe('IDENTIDAD_NO_DISPONIBLE');
+});
+
+it('deja en el log lo que contesto Keycloak al rechazar un refresh, sin el token', function () {
+    // Vencido por inactividad, sesión que ya no existe, usuario deshabilitado:
+    // a la App le llega lo mismo, y solo esta línea los distingue.
+    $http = new Factory;
+    $http->fake(['*' => $http->response(['error' => 'invalid_grant', 'error_description' => 'Session not active'], 400)]);
+    $log = new LoggerEspia;
+
+    emisorContra($http, $log)->renovar('refresh-vencido');
+
+    expect($log->registros)->toBe([
+        ['nivel' => 'warning', 'mensaje' => 'Keycloak rechazó la renovación', 'contexto' => ['motivo' => 'Session not active']],
+    ]);
 });
